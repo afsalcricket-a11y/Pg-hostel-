@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F57C00">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Sharma PG</title>
+<style>
+:root{--o:#F57C00;--od:#E65100;--ol:#FFF3E0;--bg:#FFF9F2;--tx:#2b2118;--mu:#7a6a5c;--ok:#2e7d32;--okl:#e8f5e9;--bad:#c62828;--ln:#f0e0cc}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--tx);font-size:17px;display:flex;flex-direction:column}
+header{background:var(--o);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px}
+header h1{margin:0;font-size:20px}
+.mon{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.mon b{font-size:18px}
+.mon button{background:rgba(255,255,255,.25);color:#fff;border:0;border-radius:12px;width:56px;height:46px;font-size:22px}
+main{flex:1;overflow-y:auto;padding:12px 12px 24px}
+nav{display:flex;background:#fff;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;background:none;padding:9px 0 8px;font-size:12px;color:var(--mu);font-weight:700}
+nav button span{display:block;font-size:24px}
+nav button.on{color:var(--od);background:var(--ol)}
+.card{background:#fff;border:1px solid var(--ln);border-radius:16px;padding:12px;margin-bottom:12px}
+.card.paid{background:var(--okl);border-color:#bfe0c2}
+.row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.amt{font-size:22px;font-weight:800;color:var(--od);white-space:nowrap}
+.paid .amt{color:var(--ok)}
+.mu{color:var(--mu);font-size:14px}
+.acts{display:flex;gap:8px;margin-top:10px}
+.acts>*{flex:1}
+.btn{display:flex;align-items:center;justify-content:center;min-height:54px;border:0;border-radius:14px;font-size:17px;font-weight:800;padding:0 14px;text-decoration:none;color:#fff;background:var(--o)}
+.btn.g{background:var(--ok)}.btn.w{background:#25D366}.btn.s{background:var(--ol);color:var(--od)}.btn.r{background:#fdecea;color:var(--bad)}
+.sum{display:flex;gap:10px;margin-bottom:12px}
+.sum>div{flex:1;background:#fff;border:1px solid var(--ln);border-radius:16px;padding:10px 12px}
+.sum small{color:var(--mu);display:block}.sum b{font-size:22px}
+.bad{color:var(--bad)}.ok{color:var(--ok)}
+.chips{display:flex;gap:8px;margin-bottom:12px}
+.chips button{flex:1;min-height:46px;border-radius:23px;border:2px solid var(--o);background:#fff;color:var(--od);font-weight:800;font-size:15px}
+.chips button.on{background:var(--o);color:#fff}
+label{display:block;font-size:14px;color:var(--mu);font-weight:700;margin-top:10px}
+input{width:100%;min-height:52px;border:2px solid var(--ln);border-radius:12px;padding:0 12px;font-size:18px;margin-top:4px;background:#fff;color:var(--tx)}
+input:focus{outline:none;border-color:var(--o)}
+.two{display:flex;gap:10px}.two>*{flex:1}
+.res{margin-top:10px;padding:10px;border-radius:12px;background:var(--ol);font-weight:700}
+.sticky{position:sticky;bottom:0;padding-top:8px;background:linear-gradient(transparent,var(--bg) 30%)}
+.empty{text-align:center;color:var(--mu);padding:40px 10px}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:5}
+#sheet.on{display:flex}
+.sh{background:#fff;width:100%;max-height:92%;overflow-y:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 16px)}
+.sh h2{margin:0 0 4px}
+#toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:#333;color:#fff;padding:12px 18px;border-radius:24px;font-size:15px;display:none;z-index:9;max-width:90%;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏠 Sharma PG</h1>
+  <div class="mon" id="mon"><button onclick="shift(-1)">◀</button><b id="ml"></b><button onclick="shift(1)">▶</button></div>
+</header>
+<main id="main"></main>
+<nav>
+  <button data-t="baaki" onclick="go('baaki')"><span>💰</span>Rent</button>
+  <button data-t="kamre" onclick="go('kamre')"><span>👥</span>Tenants</button>
+  <button data-t="bijli" onclick="go('bijli')"><span>⚡</span>Electricity</button>
+  <button data-t="backup" onclick="go('backup')"><span>💾</span>Backup</button>
+</nav>
+<div id="sheet" onclick="if(event.target===this)closeS()"></div>
+<div id="toast"></div>
+
+<script>
+const KEY = 'sharmapg_v1';
+const MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+const rk = r => String(r ?? '').trim().toLowerCase();
+const blank = () => ({ rate: 12, name: 'Sharma PG', tenants: [], meter: {}, paid: {} });
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && Array.isArray(d.tenants)) return Object.assign(blank(), d);
+  } catch (e) {}
+  return blank();
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { toast('⚠️ Could not save! Check phone storage'); }
+}
+
+let S = load();
+let tab = 'baaki', flt = 'baaki';
+let month = ym(new Date());
+function ym(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function label(m) { const [y, mo] = m.split('-'); return MN[+mo - 1] + ' ' + y; }
+function shift(n) { const [y, m] = month.split('-').map(Number); month = ym(new Date(y, m - 1 + n, 1)); render(); }
+function go(t) { tab = t; render(true); }
+function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 2200); }
+
+/* ---------- Electricity / billing ---------- */
+function lastCurr(m, k) {
+  const ms = Object.keys(S.meter).filter(x => x < m).sort().reverse();
+  for (const x of ms) { const r = S.meter[x][k]; if (r && String(r.curr ?? '').trim() !== '') return r.curr; }
+  return '';
+}
+function meterOf(m, room) {
+  const r = (S.meter[m] || {})[rk(room)];
+  return r || { prev: lastCurr(m, rk(room)), curr: '' };
+}
+function setMeter(room, patch) {
+  const k = rk(room);
+  S.meter[month] = S.meter[month] || {};
+  S.meter[month][k] = Object.assign(meterOf(month, room), patch);
+  save();
+}
+function calc(m, t) {
+  const r = meterOf(m, t.room);
+  const has = String(r.curr ?? '').trim() !== '';
+  const u = has ? Math.max(0, (+r.curr) - (+r.prev || 0)) : 0;
+  const n = S.tenants.filter(x => rk(x.room) === rk(t.room)).length || 1;
+  const bill = Math.round(u * S.rate);
+  const share = Math.round(bill / n);
+  return { has, u, n, bill, share, total: (+t.rent || 0) + share, bad: has && (+r.curr) < (+r.prev || 0) };
+}
+const isPaid = (m, id) => !!(S.paid[m] || {})[id];
+function natural(a, b) { return String(a).localeCompare(String(b), undefined, { numeric: true }); }
+function cleanPh(s) {
+  let d = String(s || '').replace(/\D/g, '');
+  if (d.length > 10 && d.startsWith('91')) d = d.slice(2);
+  if (d.length === 11 && d[0] === '0') d = d.slice(1);
+  return d;
+}
+function waLink(t, c, paid) {
+  const ph = cleanPh(t.phone);
+  if (ph.length !== 10) return null;
+  const L = [`Hello ${t.name} 🙏`, `Your bill from ${S.name} for ${label(month)}:`, `Room: ${t.room}`, `Rent: ${inr(t.rent)}`];
+  if (c.has) {
+    L.push(`Electricity: ${c.u} units × ₹${S.rate} = ${inr(c.bill)}`);
+    if (c.n > 1) L.push(`(Shared by ${c.n} people in the room, your share: ${inr(c.share)})`);
+    L.push(`*Total: ${inr(c.total)}*`);
+  } else {
+    L.push(`*Total rent: ${inr(c.total)}* (electricity not added yet)`);
+  }
+  L.push(paid ? '✅ Payment received. Thank you!' : 'Please pay at your earliest convenience. Thank you!');
+  return 'https://wa.me/91' + ph + '?text=' + encodeURIComponent(L.join('\n'));
+}
+
+/* ---------- Views ---------- */
+function vBaaki() {
+  if (!S.tenants.length) return `<div class="empty">No tenants yet.<br><br><button class="btn" style="margin:auto" onclick="go('kamre')">👥 Add tenant</button></div>`;
+  const L = [...S.tenants].sort((a, b) => natural(a.room, b.room)).map(t => ({ t, c: calc(month, t), p: isPaid(month, t.id) }));
+  const due = L.filter(x => !x.p).reduce((a, x) => a + x.c.total, 0);
+  const got = L.filter(x => x.p).reduce((a, x) => a + x.c.total, 0);
+  const nb = L.filter(x => !x.p).length, np = L.length - nb;
+  let h = `<div class="sum"><div><small>Due</small><b class="bad">${inr(due)}</b></div><div><small>Collected</small><b class="ok">${inr(got)}</b></div></div>
+  <div class="chips"><button class="${flt === 'baaki' ? 'on' : ''}" onclick="flt='baaki';render()">Due (${nb})</button><button class="${flt === 'paid' ? 'on' : ''}" onclick="flt='paid';render()">Paid (${np})</button><button class="${flt === 'sabhi' ? 'on' : ''}" onclick="flt='sabhi';render()">All</button></div>`;
+  const show = L.filter(x => flt === 'sabhi' || (flt === 'baaki' ? !x.p : x.p));
+  if (!show.length) h += `<div class="empty">${flt === 'baaki' ? '🎉 Everyone has paid!' : 'Nothing here'}</div>`;
+  show.forEach(({ t, c, p }) => {
+    const url = waLink(t, c, p);
+    h += `<div class="card ${p ? 'paid' : ''}">
+      <div class="row"><div><b>${esc(t.name)}</b><div class="mu">Room ${esc(t.room)} · 📞 ${esc(t.phone || '—')}</div></div><div class="amt">${inr(c.total)}</div></div>
+      <div class="mu" style="margin-top:6px">Rent ${inr(t.rent)} + Electricity ${c.has ? inr(c.share) + ' (' + c.u + ' units)' : '<span class="bad">reading pending</span>'}</div>
+      <div class="acts">
+        ${p ? `<button class="btn s" onclick="setPaid('${t.id}',false)">✅ Paid · Undo</button>` : `<button class="btn g" onclick="setPaid('${t.id}',true)">✅ Paid</button>`}
+        ${url ? `<a class="btn w" href="${url}" target="_blank" rel="noopener">💬 WhatsApp</a>` : `<button class="btn w" onclick="alert('Phone number must be 10 digits. Fix it in the Tenants tab.')">💬 WhatsApp</button>`}
+      </div></div>`;
+  });
+  return h;
+}
+function setPaid(id, v) {
+  S.paid[month] = S.paid[month] || {};
+  if (v) S.paid[month][id] = true; else delete S.paid[month][id];
+  save(); render(); toast(v ? 'Marked as paid ✅' : 'Moved back to due');
+}
+
+function vKamre() {
+  const L = [...S.tenants].sort((a, b) => natural(a.room, b.room));
+  let h = L.length ? '' : `<div class="empty">No tenants yet.<br>Add one below 👇</div>`;
+  L.forEach(t => h += `<div class="card"><div class="row"><div><b>${esc(t.name)}</b><div class="mu">Room ${esc(t.room)} · 📞 ${esc(t.phone || '—')}</div></div><div class="amt">${inr(t.rent)}</div></div>
+    <div class="acts"><button class="btn s" onclick="openT('${t.id}')">✏️ Edit</button></div></div>`);
+  return h + `<div class="sticky"><button class="btn" style="width:100%" onclick="openT()">➕ Add New Tenant</button></div>`;
+}
+function openT(id) {
+  const t = S.tenants.find(x => x.id === id) || {};
+  $('sheet').innerHTML = `<div class="sh"><h2>${id ? 'Edit tenant' : 'New tenant'}</h2>
+    <label>Name<input id="fn" value="${esc(t.name)}" autocomplete="off"></label>
+    <label>Room number<input id="fr" value="${esc(t.room)}" autocomplete="off"></label>
+    <label>Phone (10 digits)<input id="fp" type="tel" inputmode="numeric" value="${esc(t.phone)}"></label>
+    <label>Monthly rent (₹)<input id="fk" type="number" inputmode="numeric" value="${esc(t.rent)}"></label>
+    <div class="acts" style="margin-top:16px"><button class="btn s" onclick="closeS()">Cancel</button><button class="btn" onclick="saveT('${id || ''}')">💾 Save</button></div>
+    ${id ? `<div class="acts"><button class="btn r" onclick="delT('${id}')">🗑 Delete</button></div>` : ''}</div>`;
+  $('sheet').classList.add('on');
+}
+function closeS() { $('sheet').classList.remove('on'); }
+function saveT(id) {
+  const name = $('fn').value.trim(), room = $('fr').value.trim(), ph = cleanPh($('fp').value), rent = +$('fk').value;
+  if (!name) return alert('Enter a name');
+  if (!room) return alert('Enter a room number');
+  if (ph && ph.length !== 10) return alert('Phone number must be 10 digits');
+  if (!(rent > 0)) return alert('Enter the rent');
+  if (id) Object.assign(S.tenants.find(x => x.id === id), { name, room, phone: ph, rent });
+  else S.tenants.push({ id: Date.now().toString(36), name, room, phone: ph, rent });
+  save(); closeS(); render(); toast('Saved ✅');
+}
+function delT(id) {
+  const t = S.tenants.find(x => x.id === id);
+  if (!confirm('Delete ' + t.name + '? Their payment records will be removed too.')) return;
+  S.tenants = S.tenants.filter(x => x.id !== id);
+  Object.values(S.paid).forEach(m => delete m[id]);
+  save(); closeS(); render();
+}
+
+function roomsList() {
+  const seen = {}, o = [];
+  S.tenants.forEach(t => { const k = rk(t.room); if (!seen[k]) { seen[k] = 1; o.push({ room: t.room, names: [] }); } o.find(x => rk(x.room) === k).names.push(t.name); });
+  return o.sort((a, b) => natural(a.room, b.room));
+}
+function vBijli() {
+  const R = roomsList();
+  let h = `<div class="card"><label style="margin-top:0">Electricity rate (₹ per unit)<input type="number" inputmode="decimal" step="any" value="${S.rate}" oninput="setRate(this.value)"></label></div>`;
+  if (!R.length) return h + `<div class="empty">Add tenants first, then enter each room's meter reading.</div>`;
+  R.forEach(r => {
+    const m = meterOf(month, r.room);
+    h += `<div class="card"><b>Room ${esc(r.room)}</b> <span class="mu">· ${esc(r.names.join(', '))}</span>
+      <div class="two"><label>Previous reading<input type="number" inputmode="decimal" step="any" value="${esc(m.prev)}" data-k="${esc(r.room)}" oninput="mi(this,'prev')"></label>
+      <label>Current reading<input type="number" inputmode="decimal" step="any" value="${esc(m.curr)}" data-k="${esc(r.room)}" oninput="mi(this,'curr')"></label></div>
+      <div class="res" data-k="${esc(r.room)}"></div></div>`;
+  });
+  return h;
+}
+function mi(el, f) { setMeter(el.dataset.k, { [f]: el.value }); updB(); }
+function setRate(v) { S.rate = +v || 0; save(); updB(); }
+function updB() {
+  document.querySelectorAll('.res').forEach(el => {
+    const c = calc(month, { room: el.dataset.k, rent: 0 });
+    el.innerHTML = !c.has ? '⚡ Enter current reading'
+      : c.bad ? '<span class="bad">⚠️ Current reading is lower than previous</span>'
+      : `${c.u} units × ₹${S.rate} = <b>${inr(c.bill)}</b>` + (c.n > 1 ? ` · ${c.n} people, ${inr(c.share)} each` : '');
+  });
+}
+
+function vBackup() {
+  return `<div class="card"><label style="margin-top:0">PG name (used in WhatsApp messages)<input value="${esc(S.name)}" oninput="S.name=this.value.trim()||'Sharma PG';save()"></label></div>
+  <div class="card"><b>Backup</b><div class="mu" style="margin:4px 0 10px">Tenants: ${S.tenants.length}. Data is stored only on this phone — export regularly and save the file to WhatsApp or Drive.</div>
+    <div class="acts"><button class="btn" onclick="exp()">⬇️ Export</button><button class="btn s" onclick="$('imp').click()">⬆️ Import</button></div>
+    <input type="file" id="imp" accept=".json,application/json" style="display:none" onchange="imp(this.files[0])"></div>
+  <div class="card mu">📲 Install on your phone: Chrome menu (⋮) → <b>Add to Home screen</b>. After that, the app opens even without internet.</div>`;
+}
+function exp() {
+  const blob = new Blob([JSON.stringify({ app: 'sharma-pg', exported: new Date().toISOString(), ...S }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = 'sharma-pg-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('Backup file is downloading');
+}
+function imp(f) {
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      if (!d || !Array.isArray(d.tenants)) throw 0;
+      d.tenants = d.tenants.filter(t => t && t.id && t.name);
+      if (!confirm('This will replace all current data (' + d.tenants.length + ' tenants). Import?')) return;
+      const n = Object.assign(blank(), d);
+      ['app', 'exported'].forEach(k => delete n[k]);
+      if (typeof n.meter !== 'object' || !n.meter) n.meter = {};
+      if (typeof n.paid !== 'object' || !n.paid) n.paid = {};
+      S = n; save(); render(); toast('Imported ✅');
+    } catch (e) { alert('This is not a valid backup file'); }
+  };
+  r.readAsText(f);
+  $('imp').value = '';
+}
+
+function render(top) {
+  const m = $('main'), st = m.scrollTop;
+  $('mon').style.display = (tab === 'baaki' || tab === 'bijli') ? 'flex' : 'none';
+  $('ml').textContent = label(month);
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  m.innerHTML = { baaki: vBaaki, kamre: vKamre, bijli: vBijli, backup: vBackup }[tab]();
+  m.scrollTop = top ? 0 : st;
+  if (tab === 'bijli') updB();
+}
+render();
+
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+</script>
+</body>
+</html>
