@@ -8,6 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Sharma PG</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 :root{--o:#F57C00;--od:#E65100;--ol:#FFF3E0;--bg:#FFF9F2;--tx:#2b2118;--mu:#7a6a5c;--ok:#2e7d32;--okl:#e8f5e9;--bad:#c62828;--ln:#f0e0cc}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -31,8 +32,8 @@ nav button.on{color:var(--od);background:var(--ol)}
 .mu{color:var(--mu);font-size:14px}
 .acts{display:flex;gap:8px;margin-top:10px}
 .acts>*{flex:1}
-.btn{display:flex;align-items:center;justify-content:center;min-height:54px;border:0;border-radius:14px;font-size:17px;font-weight:800;padding:0 14px;text-decoration:none;color:#fff;background:var(--o)}
-.btn.g{background:var(--ok)}.btn.w{background:#25D366}.btn.s{background:var(--ol);color:var(--od)}.btn.r{background:#fdecea;color:var(--bad)}
+.btn{display:flex;align-items:center;justify-content:center;min-height:50px;border:0;border-radius:14px;font-size:16px;font-weight:800;padding:0 12px;text-decoration:none;color:#fff;background:var(--o);cursor:pointer}
+.btn.g{background:var(--ok)}.btn.w{background:#25D366}.btn.b{background:#1565c0}.btn.s{background:var(--ol);color:var(--od)}.btn.r{background:#fdecea;color:var(--bad)}
 .sum{display:flex;gap:10px;margin-bottom:12px}
 .sum>div{flex:1;background:#fff;border:1px solid var(--ln);border-radius:16px;padding:10px 12px}
 .sum small{color:var(--mu);display:block}.sum b{font-size:22px}
@@ -56,7 +57,7 @@ input:focus{outline:none;border-color:var(--o)}
 </head>
 <body>
 <header>
-  <h1>🏠 Sharma PG</h1>
+  <h1 id="pgTitle">🏠 Sharma PG</h1>
   <div class="mon" id="mon"><button onclick="shift(-1)">◀</button><b id="ml"></b><button onclick="shift(1)">▶</button></div>
 </header>
 <main id="main"></main>
@@ -64,7 +65,7 @@ input:focus{outline:none;border-color:var(--o)}
   <button data-t="baaki" onclick="go('baaki')"><span>💰</span>Rent</button>
   <button data-t="kamre" onclick="go('kamre')"><span>👥</span>Tenants</button>
   <button data-t="bijli" onclick="go('bijli')"><span>⚡</span>Electricity</button>
-  <button data-t="backup" onclick="go('backup')"><span>💾</span>Backup</button>
+  <button data-t="backup" onclick="go('backup')"><span>⚙️</span>Settings</button>
 </nav>
 <div id="sheet" onclick="if(event.target===this)closeS()"></div>
 <div id="toast"></div>
@@ -75,8 +76,9 @@ const MN = ['January','February','March','April','May','June','July','August','S
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+const rs = n => 'Rs. ' + Number(n || 0).toLocaleString('en-IN');
 const rk = r => String(r ?? '').trim().toLowerCase();
-const blank = () => ({ rate: 12, name: 'Sharma PG', tenants: [], meter: {}, paid: {} });
+const blank = () => ({ rate: 12, name: 'Sharma PG', address: '', ownerPhone: '', upiId: '', dueDate: '5th', tenants: [], meter: {}, paid: {} });
 
 function load() {
   try {
@@ -98,6 +100,7 @@ function label(m) { const [y, mo] = m.split('-'); return MN[+mo - 1] + ' ' + y; 
 function shift(n) { const [y, m] = month.split('-').map(Number); month = ym(new Date(y, m - 1 + n, 1)); render(); }
 function go(t) { tab = t; render(true); }
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 2200); }
+function syncTitle() { $('pgTitle').textContent = '🏠 ' + (S.name || 'Sharma PG'); document.title = S.name || 'Sharma PG'; }
 
 /* ---------- Electricity / billing ---------- */
 function lastCurr(m, k) {
@@ -132,6 +135,8 @@ function cleanPh(s) {
   if (d.length === 11 && d[0] === '0') d = d.slice(1);
   return d;
 }
+
+/* ---------- WhatsApp & PDF Receipt ---------- */
 function waLink(t, c, paid) {
   const ph = cleanPh(t.phone);
   if (ph.length !== 10) return null;
@@ -143,8 +148,97 @@ function waLink(t, c, paid) {
   } else {
     L.push(`*Total rent: ${inr(c.total)}* (electricity not added yet)`);
   }
-  L.push(paid ? '✅ Payment received. Thank you!' : 'Please pay at your earliest convenience. Thank you!');
+  if (paid) {
+    L.push('✅ Payment received. Thank you!');
+  } else {
+    if (S.dueDate) L.push(`Due Date: ${S.dueDate}`);
+    if (S.upiId) L.push(`UPI ID: ${S.upiId}`);
+    L.push('Please pay and share screenshot. Thank you!');
+  }
   return 'https://wa.me/91' + ph + '?text=' + encodeURIComponent(L.join('\n'));
+}
+
+function downloadPdf(id) {
+  if (!window.jspdf || !window.jspdf.jsPDF) {
+    return toast('⚠️ Connect to internet once to load PDF tool');
+  }
+  const t = S.tenants.find(x => x.id === id);
+  if (!t) return;
+  const c = calc(month, t);
+  const paidVal = (S.paid[month] || {})[id];
+  const p = !!paidVal;
+  const dateStr = typeof paidVal === 'string' ? paidVal : new Date().toLocaleDateString('en-IN');
+  const rcptNo = 'RCPT-' + month.replace('-', '') + '-' + String(t.room).replace(/\W/g, '').toUpperCase();
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  // Header
+  doc.setFontSize(18);
+  doc.setFont('helvetica', 'bold');
+  doc.text(S.name || 'PG Hostel', 105, 20, { align: 'center' });
+
+  let y = 27;
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  if (S.address) { doc.text(S.address, 105, y, { align: 'center' }); y += 6; }
+  if (S.ownerPhone) { doc.text('Phone: ' + S.ownerPhone, 105, y, { align: 'center' }); y += 6; }
+
+  doc.setFontSize(12);
+  doc.setFont('helvetica', 'bold');
+  doc.text(p ? 'RENT RECEIPT' : 'RENT BILL', 105, y + 4, { align: 'center' });
+  doc.line(20, y + 8, 190, y + 8);
+
+  // Meta
+  y += 17;
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.text('Receipt No: ' + rcptNo, 20, y);
+  doc.text('Date: ' + dateStr, 190, y, { align: 'right' });
+
+  // Details
+  y += 14;
+  doc.setFontSize(12);
+  const elecText = c.has
+    ? `${rs(c.share)} (${c.u} units x Rs.${S.rate}${c.n > 1 ? ' / ' + c.n + ' sharing' : ''})`
+    : 'Not added';
+
+  const rows = [
+    ['Tenant Name', t.name],
+    ['Room Number', String(t.room)],
+    ['Phone', t.phone || '-'],
+    ['Rent Month', label(month)],
+    ['Monthly Rent', rs(t.rent)],
+    ['Electricity', elecText],
+    ['Total Amount', rs(c.total)],
+    ['Status', p ? 'PAID' : 'PENDING' + (S.dueDate ? ' (Due: ' + S.dueDate + ')' : '')],
+  ];
+
+  rows.forEach(([k, v]) => {
+    doc.setFont('helvetica', 'bold');
+    doc.text(k + ':', 20, y);
+    doc.setFont('helvetica', k === 'Total Amount' || k === 'Status' ? 'bold' : 'normal');
+    doc.text(String(v), 70, y);
+    y += 10;
+  });
+
+  if (!p && S.upiId) {
+    y += 4;
+    doc.setFont('helvetica', 'bold');
+    doc.text('Pay via UPI: ' + S.upiId, 20, y);
+    y += 6;
+  }
+
+  // Footer
+  doc.line(20, y + 8, 190, y + 8);
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.text(p ? 'Thank you for your timely payment.' : 'Please pay on time. Thank you.', 105, y + 18, { align: 'center' });
+  doc.text('Authorized Signature', 190, y + 36, { align: 'right' });
+
+  const safeName = t.name.replace(/[^a-z0-9]/gi, '_');
+  doc.save(`Rent_Receipt_${safeName}_${month}.pdf`);
+  toast('PDF Receipt downloading 📄');
 }
 
 /* ---------- Views ---------- */
@@ -166,13 +260,16 @@ function vBaaki() {
       <div class="acts">
         ${p ? `<button class="btn s" onclick="setPaid('${t.id}',false)">✅ Paid · Undo</button>` : `<button class="btn g" onclick="setPaid('${t.id}',true)">✅ Paid</button>`}
         ${url ? `<a class="btn w" href="${url}" target="_blank" rel="noopener">💬 WhatsApp</a>` : `<button class="btn w" onclick="alert('Phone number must be 10 digits. Fix it in the Tenants tab.')">💬 WhatsApp</button>`}
+      </div>
+      <div class="acts" style="margin-top:8px">
+        <button class="btn b" style="min-height:44px" onclick="downloadPdf('${t.id}')">📄 Download PDF ${p ? 'Receipt' : 'Bill'}</button>
       </div></div>`;
   });
   return h;
 }
 function setPaid(id, v) {
   S.paid[month] = S.paid[month] || {};
-  if (v) S.paid[month][id] = true; else delete S.paid[month][id];
+  if (v) S.paid[month][id] = new Date().toLocaleDateString('en-IN'); else delete S.paid[month][id];
   save(); render(); toast(v ? 'Marked as paid ✅' : 'Moved back to due');
 }
 
@@ -243,7 +340,15 @@ function updB() {
 }
 
 function vBackup() {
-  return `<div class="card"><label style="margin-top:0">PG name (used in WhatsApp messages)<input value="${esc(S.name)}" oninput="S.name=this.value.trim()||'Sharma PG';save()"></label></div>
+  return `<div class="card"><b>PG Settings</b><div class="mu" style="margin:2px 0 6px">Shown on PDF receipts and WhatsApp reminders</div>
+    <label>PG Name<input value="${esc(S.name)}" oninput="S.name=this.value.trim()||'Sharma PG';syncTitle();save()"></label>
+    <label>PG Address<input value="${esc(S.address)}" placeholder="Street, Area, City" oninput="S.address=this.value.trim();save()"></label>
+    <div class="two">
+      <label>Owner Phone<input type="tel" inputmode="numeric" value="${esc(S.ownerPhone)}" placeholder="9876543210" oninput="S.ownerPhone=this.value.trim();save()"></label>
+      <label>Rent Due Date<input value="${esc(S.dueDate)}" placeholder="5th" oninput="S.dueDate=this.value.trim();save()"></label>
+    </div>
+    <label>UPI ID (for WhatsApp & Bill)<input value="${esc(S.upiId)}" placeholder="owner@oksbi" oninput="S.upiId=this.value.trim();save()"></label>
+  </div>
   <div class="card"><b>Backup</b><div class="mu" style="margin:4px 0 10px">Tenants: ${S.tenants.length}. Data is stored only on this phone — export regularly and save the file to WhatsApp or Drive.</div>
     <div class="acts"><button class="btn" onclick="exp()">⬇️ Export</button><button class="btn s" onclick="$('imp').click()">⬆️ Import</button></div>
     <input type="file" id="imp" accept=".json,application/json" style="display:none" onchange="imp(this.files[0])"></div>
@@ -278,6 +383,7 @@ function imp(f) {
 }
 
 function render(top) {
+  syncTitle();
   const m = $('main'), st = m.scrollTop;
   $('mon').style.display = (tab === 'baaki' || tab === 'bijli') ? 'flex' : 'none';
   $('ml').textContent = label(month);
