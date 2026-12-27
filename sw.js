@@ -1,5 +1,5 @@
-// When you release a new version, change the CACHE name (v2 -> v3)
-const CACHE = 'sharma-pg-v2';
+// When you release a new version, change the CACHE name (v3 -> v4)
+const CACHE = 'sharma-pg-v3';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
